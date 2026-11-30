@@ -6,6 +6,10 @@ Guild addon for Bushwhack on WoW Forever (Classic Era client).
 
 ## Install
 
+**Easy way:** download [Bivouac-Install.zip](https://raw.githubusercontent.com/SwordJourner/Bivouac/main/Bivouac-Install.zip), double click `Install.bat`, answer Y to automatic updates. Then start the game or /reload.
+
+**By hand:**
+
 1. Download [Bivouac.zip](https://raw.githubusercontent.com/SwordJourner/Bivouac/main/Bivouac.zip)
 2. Unzip into `World of Warcraft\_forever_\Interface\AddOns` (you should end up with `AddOns\Bivouac\Bivouac.toc`)
 3. /reload or restart the game

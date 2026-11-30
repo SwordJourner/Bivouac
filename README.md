@@ -13,7 +13,7 @@ Guild addon for Bushwhack on WoW Forever (Classic Era client).
 
 ## Updating
 
-Double click `Update.bat` inside the Bivouac folder, then /reload. It can also turn on auto update at Windows startup.
+Run `Update.bat` in the Bivouac folder once and turn on automatic updates. After that the Update button in game installs new versions with one click.
 
 ## Tabs
 

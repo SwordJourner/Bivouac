@@ -227,7 +227,7 @@ local function build()
   f.update:SetScript("OnClick", function() ns.ShowUpdate() end)
   f.update:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-    GameTooltip:SetText(ns.newer and ("Update: version " .. ns.newer .. " is out") or "Update")
+    GameTooltip:SetText(ns.newer and ("Update available: " .. ns.newer) or "Check for updates")
     GameTooltip:Show()
   end)
   f.update:SetScript("OnLeave", GameTooltip_Hide)
@@ -401,7 +401,7 @@ end)
 ns.On("PLAYER_LOGIN", function() buildMinimap() end)
 ns.On("PLAYER_GUILD_UPDATE", function() if ns.GateRefresh then ns.GateRefresh() end end)
 
-ns.VERSION = "0.1.9"
+ns.VERSION = "0.2.0"
 ns.LINK = "https://raw.githubusercontent.com/SwordJourner/Bivouac/main/Bivouac.zip"
 local VPREFIX = "BIVOUACV"
 local function newer(a, b)
@@ -413,13 +413,38 @@ local function newer(a, b)
   end
   return false
 end
+local SETUP = "The new version was not installed yet.\n\n"
+  .. "If automatic updates are on, the download can take a minute. Wait, then click Install again.\n\n"
+  .. "If they are not on yet, set them up once:\n"
+  .. "1. Close the game.\n2. Open World of Warcraft\\_forever_\\Interface\\AddOns\\Bivouac\n"
+  .. "3. Double click Update.bat and answer Y to turn on automatic updates.\n\n"
+  .. "This is needed only once. After that the Update button installs new versions with one click.\n\n"
+  .. "Manual download: " .. ns.LINK
+StaticPopupDialogs.BIVOUAC_UPDATE = {
+  text = "%s", button1 = OKAY, button2 = CANCEL, timeout = 0, whileDead = 1, hideOnEscape = 1,
+  OnAccept = function(self, data)
+    if data then BivouacDB.installing = data ReloadUI() end
+  end,
+}
 function ns.ShowUpdate()
-  ns.Copy("Update Bivouac", (ns.newer and ("Version " .. ns.newer .. " is out. You have " .. ns.VERSION .. ".") or ("You have version " .. ns.VERSION .. ". No newer one seen yet."))
-    .. "\n\nOne click: double click Update.bat in World of Warcraft\\_forever_\\Interface\\AddOns\\Bivouac, then /reload."
-    .. "\nIt also offers to update Bivouac by itself every time Windows starts, so you never do this again."
-    .. "\n\nBy hand: download " .. ns.LINK
-    .. "\nunzip it into the AddOns folder over the old Bivouac, then /reload.")
+  if ns.newer then
+    local d = StaticPopup_Show("BIVOUAC_UPDATE", "Bivouac " .. ns.newer .. " is available.\nYou have " .. ns.VERSION .. ".\n\nInstall now? Your interface will reload.")
+    if d then d.data = ns.newer if d.button1 then d.button1:SetText("Install") end if d.button2 then d.button2:Show() end end
+  else
+    local d = StaticPopup_Show("BIVOUAC_UPDATE", "Bivouac " .. ns.VERSION .. "\n\nYou're up to date.")
+    if d then d.data = nil if d.button1 then d.button1:SetText(OKAY) end if d.button2 then d.button2:Hide() end end
+  end
 end
+-- after an Install click: if the version did not change, the updater is not running on this PC
+ns.On("PLAYER_LOGIN", function()
+  local want = BivouacDB.installing
+  BivouacDB.installing = nil
+  if want and newer(want, ns.VERSION) then
+    C_Timer.After(3, function() ns.Copy("Update failed", SETUP) end)
+  elseif want then
+    C_Timer.After(3, function() ns.Say("updated to " .. ns.VERSION .. ".") end)
+  end
+end)
 local lastAnswer = 0
 local function sayVersion() if IsInGuild() then pcall(C_ChatInfo.SendAddonMessage, VPREFIX, ns.VERSION, "GUILD") end end
 ns.On("PLAYER_LOGIN", function()
@@ -430,7 +455,7 @@ ns.On("CHAT_MSG_ADDON", function(prefix, msg, channel)
   if prefix ~= VPREFIX or channel ~= "GUILD" then return end
   if newer(msg, ns.VERSION) and (not ns.newer or newer(msg, ns.newer)) then
     ns.newer = msg
-    ns.Say("version " .. msg .. " is out, you have " .. ns.VERSION .. ". Click the update button in the camp window, or type /bivouac update.")
+    ns.Say("update available: " .. msg .. " (you have " .. ns.VERSION .. "). Click Update in the Bivouac window, or type /bivouac update.")
     if f and f.update then f.update.glow:Show() end
   elseif newer(ns.VERSION, msg) and time() - lastAnswer > 300 then
     lastAnswer = time()

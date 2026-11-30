@@ -1,7 +1,7 @@
 ## Interface: 11509, 11510, 16001, 16002, 16003, 16004, 16005, 16010, 16100, 20506, 20507
 ## Title: Bivouac
 ## Notes: The Bushwhack Guild field camp. Six posts. /bivouac
-## Version: 0.1.9 alpha
+## Version: 0.2.0 alpha
 ## SavedVariables: BivouacDB
 Bivouac.lua
 Scout.lua

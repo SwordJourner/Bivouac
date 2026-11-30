@@ -251,7 +251,7 @@ local function refresh()
     local e = list[i]
     if e then
       local p = e[2]
-      b.txt:SetText(string.format("|cff8fbf5a%s|r  level %d   %s %.1f %.1f   |cff888888%s|r", e[1], p.lvl, p.zone, p.x * 100, p.y * 100, age(p.t)))
+      b.txt:SetText(string.format("|cffffd100%s|r  level %d   %s %.1f %.1f   |cff888888%s|r", e[1], p.lvl, p.zone, p.x * 100, p.y * 100, age(p.t)))
       b.go = { p.map, p.x, p.y, e[1] }
       b.player = e[1]
       b:Show()
@@ -267,7 +267,7 @@ local function refresh()
     if s then
       local who = s.kind == "A" and s.name or (color(s.class) .. s.name .. "|r" .. (s.lvl > 0 and (" " .. s.lvl) or "")
         .. (s.race ~= "" and (" " .. s.race) or "") .. (s.guild ~= "" and (" <" .. s.guild .. ">") or ""))
-      b.txt:SetText(string.format("|cffd0a060%s|r  %s   %s   |cff888888%s, %s|r", KIND[s.kind], who, s.zone, age(s.t), s.by or "?"))
+      b.txt:SetText(string.format("|cffffd100%s|r  %s   %s   |cff888888%s, %s|r", KIND[s.kind], who, s.zone, age(s.t), s.by or "?"))
       b.go = s.map and { s.map, s.x, s.y, KIND[s.kind] .. " " .. s.name } or nil
       b:Show()
     elseif i == 1 then

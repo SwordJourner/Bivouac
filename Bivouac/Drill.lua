@@ -13,8 +13,8 @@ local function bgLines()
   for i = 1, n do
     local okI, name, canEnter, isHoliday = pcall(GetBattlegroundInfo, i)
     if okI and name then
-      out[#out + 1] = (canEnter and "|cff8fbf5a" or "|cff888888") .. name .. "|r" .. (canEnter and "  open to you" or "  not at your level")
-        .. (isHoliday and "  |cffd0a060holiday weekend|r" or "")
+      out[#out + 1] = (canEnter and "|cffffd100" or "|cff888888") .. name .. "|r" .. (canEnter and "  open to you" or "  not at your level")
+        .. (isHoliday and "  |cffffd100holiday weekend|r" or "")
     end
   end
   return #out > 0 and table.concat(out, "\n") or "|cff888888No battleground info yet.|r"

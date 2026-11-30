@@ -3,7 +3,7 @@
 local ADDON, ns = ...
 local ROLE = { WARRIOR = "Brawn", PALADIN = "Brawn", SHAMAN = "Brawn", MAGE = "Mystic", PRIEST = "Mystic", DRUID = "Mystic",
   ROGUE = "Scoundrel", WARLOCK = "Scoundrel", HUNTER = "Scoundrel" }
-local ROLE_COLOR = { Brawn = "ffc0503a", Mystic = "ff6fa8dc", Scoundrel = "ff8fbf5a" }
+local ROLE_COLOR = { Brawn = "ffc0503a", Mystic = "ff6fa8dc", Scoundrel = "ffffd100" }
 local ROWS, REQ_ROWS = 6, 3
 local ui, roster, offset, picked = nil, {}, 0, nil
 
@@ -110,7 +110,7 @@ local function refresh()
       local r = e[2]
       local fit = r.class == "ROGUE" or r.race == "NightElf"
       local cls = LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[r.class] or r.class
-      b.txt:SetText(string.format("|cff8fbf5a%s|r  level %d  %s %s   %s   |cff888888%s|r", Ambiguate(e[1], "short"), r.lvl, r.race, cls or "",
+      b.txt:SetText(string.format("|cffffd100%s|r  level %d  %s %s   %s   |cff888888%s|r", Ambiguate(e[1], "short"), r.lvl, r.race, cls or "",
         fit and "fits the rule" or "|cffff5040does not fit the rule|r", date("%d %b %H:%M", r.t)))
       b.name = e[1]
       b.player = e[1]
@@ -121,7 +121,7 @@ local function refresh()
   for i, b in ipairs(ui.rows) do
     local r = roster[i + offset]
     if r then
-      local bw = ns.people and ns.people[r.name] and " |cffd0a060Bivouac|r" or ""
+      local bw = ns.people and ns.people[r.name] and " |cffffd100Bivouac|r" or ""
       b.txt:SetText(string.format("|c%s%s|r  %s  %s  level %d  %s%s", ROLE_COLOR[r.role] or "ffffffff", r.name, r.role, r.rank, r.level or 0,
         r.online and r.zone or ("|cff888888" .. r.seen .. "|r"), bw))
       b.r = r
@@ -154,7 +154,7 @@ local function build(pg)
   ui.invite:SetPoint("TOPLEFT", 4, -34)
   ui.why = ns.Text(pg, -1)
   ui.why:SetPoint("LEFT", ui.invite, "RIGHT", 10, 0)
-  ui.why:SetTextColor(0.7, 0.7, 0.7)
+  ui.why:SetTextColor(0.5, 0.5, 0.5)
 
   ui.reqHead = ns.Text(pg, -1)
   ui.reqHead:SetPoint("TOPLEFT", 4, -62) ui.reqHead:SetTextColor(1, 0.82, 0)

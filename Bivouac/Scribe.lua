@@ -21,7 +21,7 @@ local function rankLines()
     end
     local can = {}
     for _, kk in ipairs(KEY) do if have[kk[1]] then can[#can + 1] = kk[2] end end
-    out[#out + 1] = "|cffd0a060" .. name .. "|r  " .. (#can > 0 and table.concat(can, ", ") or "|cff888888chat only|r")
+    out[#out + 1] = "|cffffd100" .. name .. "|r  " .. (#can > 0 and table.concat(can, ", ") or "|cff888888chat only|r")
   end
   return table.concat(out, "\n")
 end
@@ -29,7 +29,7 @@ end
 local HELP = "How the tally is counted\n\n"
   .. "Left: honorable kills of the whole guild, every skirmisher who runs Bivouac. A kill counts when the game itself calls it an honorable kill, the line that says "
   .. "a player dies, honorable kill. Kills on players far below your level never count, the game gives them no honor.\n\n"
-  .. "Right: deaths. We never count them. It always reads 0.\n\n"
+  .. "Right: honorable deaths. Deaths to the world (PvE) and deaths to players above your level don't count.\n\n"
   .. "Only honorable deaths count.\n\n"
   .. "Click the skull to see who made the kills."
 local function charKey() return UnitName("player") .. "-" .. (GetRealmName() or "") end
@@ -65,12 +65,26 @@ ns.On("PLAYER_LOGIN", function()
   BivouacDB.seeded = true
 end)
 local KPREFIX = "BIVOUACK"
-local function ledger() BivouacDB.ledger = BivouacDB.ledger or {} return BivouacDB.ledger end
+local function ledger()
+  if BivouacDB.ledgerV ~= 2 then BivouacDB.ledger, BivouacDB.ledgerV = {}, 2 end
+  BivouacDB.ledger = BivouacDB.ledger or {}
+  return BivouacDB.ledger
+end
+local function isMe(who, guid)
+  if guid and guid ~= "" then return guid == UnitGUID("player") end
+  local me = UnitName("player")
+  return who == me or who:sub(1, #me + 1) == me .. " "
+end
+local function myName()
+  for i = 1, GetNumGuildMembers() or 0 do
+    local name = GetGuildRosterInfo(i)
+    if name and select(17, GetGuildRosterInfo(i)) == UnitGUID("player") then return Ambiguate(name, "short") end
+  end
+  return UnitName("player")
+end
 local function sendKills(kind)
   if not (ns.Member and ns.Member()) then return end
-  local me = UnitName("player")
-  ledger()[me] = { n = #tally(), t = time() }
-  pcall(C_ChatInfo.SendAddonMessage, KPREFIX, (kind or "K") .. "~" .. #tally(), "GUILD")
+  pcall(C_ChatInfo.SendAddonMessage, KPREFIX, (kind or "K") .. "~" .. #tally() .. "~" .. (UnitGUID("player") or ""), "GUILD")
 end
 ns.SendKills = sendKills
 local answered = false
@@ -80,9 +94,9 @@ ns.On("PLAYER_LOGIN", function()
 end)
 ns.On("CHAT_MSG_ADDON", function(prefix, msg, channel, sender)
   if prefix ~= KPREFIX or channel ~= "GUILD" then return end
-  local kind, n = strsplit("~", msg or "")
+  local kind, n, guid = strsplit("~", msg or "")
   local who = Ambiguate(sender or "", "short")
-  if who == UnitName("player") then return end
+  if isMe(who, guid) then return end
   n = tonumber(n)
   if n then ledger()[who] = { n = n, t = time() } end
   if kind == "Q" and not answered then
@@ -92,15 +106,16 @@ ns.On("CHAT_MSG_ADDON", function(prefix, msg, channel, sender)
   ns.Refresh("scribe")
 end)
 local function guildTotal()
-  ledger()[UnitName("player")] = { n = #tally(), t = time() }
-  local total = 0
-  for _, e in pairs(ledger()) do total = total + (e.n or 0) end
+  local total = #tally()
+  for who, e in pairs(ledger()) do
+    if not isMe(who) then total = total + (e.n or 0) end
+  end
   return total
 end
 local function details()
-  guildTotal()
   local list = {}
-  for who, e in pairs(ledger()) do if (e.n or 0) > 0 then list[#list + 1] = { who, e.n } end end
+  if #tally() > 0 then list[1] = { myName(), #tally() } end
+  for who, e in pairs(ledger()) do if (e.n or 0) > 0 and not isMe(who) then list[#list + 1] = { who, e.n } end end
   table.sort(list, function(a, b) return a[2] > b[2] end)
   local out = {}
   for i, e in ipairs(list) do out[#out + 1] = string.format("%d.  %s   %d %s", i, e[1], e[2], e[2] == 1 and "kill" or "kills") end
@@ -110,7 +125,7 @@ end
 local function refresh()
   if not ui then return end
   local guild = GetGuildInfo("player")
-  ui.guild:SetText(guild and ("|cff8fbf5a" .. guild .. "|r  " .. (GetNumGuildMembers() or 0) .. " skirmishers on the roll") or "You are not in a guild.")
+  ui.guild:SetText(guild and ("|cffffd100" .. guild .. "|r  " .. (GetNumGuildMembers() or 0) .. " skirmishers on the roll") or "You are not in a guild.")
   if not ui.motd:HasFocus() then ui.motd:SetText(GetGuildRosterMOTD() or "") end
   if not ui.info:HasFocus() then ui.info:SetText(GetGuildInfoText() or "") end
   ui.motdSave:SetShown(CanEditMOTD()) ui.motd:SetEnabled(CanEditMOTD())
@@ -141,7 +156,7 @@ local function build(pg)
   box:SetPoint("TOPLEFT", 8, -88) box:SetSize(490, 54)
   ui.info = CreateFrame("EditBox", nil, box)
   ui.info:SetMultiLine(true) ui.info:SetAutoFocus(false) ui.info:SetWidth(490) ui.info:SetMaxLetters(500)
-  ui.info:SetFontObject(ChatFontNormal) ns.Font(ui.info, -1)
+  ui.info:SetFontObject(GameFontHighlight) ns.Font(ui.info, -1)
   ui.info:SetScript("OnEscapePressed", function(self) self:ClearFocus() refresh() end)
   box:SetScrollChild(ui.info)
   local bg = pg:CreateTexture(nil, "BACKGROUND")
@@ -160,7 +175,7 @@ local function build(pg)
   skull:SetScript("OnLeave", GameTooltip_Hide)
   ui.score = ns.Text(pg, 10)
   ui.score:SetPoint("LEFT", skull, "RIGHT", 10, 0)
-  ui.score:SetTextColor(0.56, 0.75, 0.35)
+  ui.score:SetTextColor(1, 0.82, 0)
   local help = CreateFrame("Button", nil, pg)
   help:SetSize(20, 20)
   help:SetPoint("LEFT", ui.score, "RIGHT", 8, 4)
@@ -173,7 +188,7 @@ local function build(pg)
     GameTooltip:Show()
   end)
   help:SetScript("OnLeave", GameTooltip_Hide)
-  local saying = ns.Text(pg, -2) saying:SetPoint("LEFT", help, "RIGHT", 12, -4) saying:SetTextColor(0.6, 0.6, 0.6)
+  local saying = ns.Text(pg, -2) saying:SetPoint("LEFT", help, "RIGHT", 12, -4) saying:SetTextColor(0.5, 0.5, 0.5)
   saying:SetText("Only honorable deaths count.")
 end
 

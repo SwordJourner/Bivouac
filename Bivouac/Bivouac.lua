@@ -16,30 +16,39 @@ ns.POSTS = {
   { id = "drill", name = "Dovra Kettlehand", title = "Drillmaster", job = "Musters, battlegrounds, group quests, ambush grounds and gambits.",
     face = "achievement_character_human_female" },
   { id = "recruit", name = "Tamsin Rook", title = "Recruiter", job = "The roster and new blood.",
-    face = "achievement_character_human_male" },
+    face = "ability_mage_studentofthemind" },
   { id = "stores", name = "Brannoc Ashgrove", title = "Quartermaster", job = "Stores, wishes, surplus and where to get things.",
     face = "achievement_character_dwarf_male" },
   { id = "scribe", name = "Ilsa Quillmoss", title = "Scribe", job = "The guild's word, its ranks and the kill tally. Nothing is ever erased.",
     face = "achievement_character_gnome_female" },
 }
 
-local W, H = 640, 500
+local W, H, TOP = 631, 484, 66
 local f, tabs, head, body
 local pages, builders, refreshers = {}, {}, {}
 
 function ns.Page(id, build, refresh) builders[id], refreshers[id] = build, refresh end
 function ns.IsOpen(id) return f and f:IsShown() and not BivouacDB.min and BivouacDB.tab and ns.POSTS[BivouacDB.tab].id == id end
 function ns.Refresh(id) if ns.Member and not ns.Member() then return end if ns.IsOpen(id) and refreshers[id] then pcall(refreshers[id], pages[id]) end end
-function ns.Say(msg) DEFAULT_CHAT_FRAME:AddMessage("|cff8fbf5aBivouac:|r " .. msg) end
+function ns.Say(msg) DEFAULT_CHAT_FRAME:AddMessage("|cffffd100Bivouac:|r " .. msg) end
 
+local function fontFor(delta)
+  delta = delta or 0
+  if delta >= 6 then return "GameFontNormalHuge" end
+  if delta >= 3 then return "GameFontNormalLarge" end
+  if delta >= 1 then return "GameFontNormal" end
+  if delta >= -1 then return "GameFontHighlight" end
+  return "GameFontHighlightSmall"
+end
 function ns.Font(fs, delta)
-  local font, size, flags = ChatFrame1:GetFont()
-  if font then fs:SetFont(font, (size or 14) + (delta or 0), flags) end
+  local obj = _G[fontFor(delta)] or GameFontHighlight
+  if fs.SetFontObject then fs:SetFontObject(obj) end
   return fs
 end
 function ns.Text(parent, delta, layer)
-  local fs = parent:CreateFontString(nil, layer or "OVERLAY", "ChatFontNormal")
-  return ns.Font(fs, delta)
+  local fs = parent:CreateFontString(nil, layer or "OVERLAY", fontFor(delta))
+  fs:SetJustifyH("LEFT")
+  return fs
 end
 
 function ns.Button(parent, w, label, onClick)
@@ -51,37 +60,75 @@ function ns.Button(parent, w, label, onClick)
   return b
 end
 
+-- game window frames: the portrait frame (bronze metal, round portrait) for the camp, the plain panel for the rest
+local function made(kind, name, parent, template)
+  local ok, fr = pcall(CreateFrame, kind, name, parent, template)
+  if ok and fr then return fr end
+end
+local function setTitle(fr, text)
+  if fr.SetTitle then pcall(fr.SetTitle, fr, text) end
+  local t = fr.TitleText or (fr.TitleContainer and fr.TitleContainer.TitleText)
+  if t then t:SetText(text) end
+  fr.TitleLabel = t
+  return t
+end
+function ns.Window(name, w, h, portrait)
+  local fr = made("Frame", name, UIParent, portrait and "PortraitFrameTemplate" or "DefaultPanelTemplate")
+  local native = fr and (fr.NineSlice or fr.TitleContainer)
+  if not native then
+    if fr then fr:Hide() end
+    fr = made("Frame", name and name .. "Basic", UIParent, "BasicFrameTemplateWithInset") or CreateFrame("Frame", name, UIParent)
+  end
+  fr:SetSize(w, h)
+  fr:SetToplevel(true)
+  fr:SetClampedToScreen(true)
+  fr:SetMovable(true) fr:EnableMouse(true) fr:RegisterForDrag("LeftButton")
+  fr:SetScript("OnDragStart", fr.StartMoving)
+  fr:SetScript("OnDragStop", fr.StopMovingOrSizing)
+  if not fr.CloseButton then
+    local x = made("Button", nil, fr, "UIPanelCloseButtonDefaultAnchors") or made("Button", nil, fr, "UIPanelCloseButton")
+    if x and not x:GetPoint() then x:SetPoint("TOPRIGHT", -2, 1) end
+    fr.CloseButton = x
+  end
+  if fr.CloseButton then fr.CloseButton:SetScript("OnClick", function() fr:Hide() end) end
+  local inset = made("Frame", nil, fr, "InsetFrameTemplate")
+  if inset and native then
+    inset:SetPoint("TOPLEFT", portrait and 4 or 9, -24 - (portrait and 36 or 0))
+    inset:SetPoint("BOTTOMRIGHT", -6, 4)
+    inset:SetFrameLevel(fr:GetFrameLevel() + 1)
+    fr.Inset = inset
+  elseif inset then inset:Hide() end
+  if not fr.TitleLabel then setTitle(fr, "") end
+  if name then tinsert(UISpecialFrames, fr:GetName()) end
+  fr:Hide()
+  return fr
+end
+ns.SetTitle = setTitle
+
 local copyBox
 local function plainText(s)
   return ((s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h(.-)|h", "%1"):gsub("|T.-|t", ""))
 end
 function ns.Copy(title, text)
   if not copyBox then
-    copyBox = CreateFrame("Frame", "BivouacCopyFrame", UIParent, "BackdropTemplate")
-    copyBox:SetSize(460, 260)
+    copyBox = ns.Window("BivouacCopyFrame", 460, 260)
     copyBox:SetPoint("CENTER")
     copyBox:SetFrameStrata("FULLSCREEN_DIALOG")
-    copyBox:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-      tile = true, tileSize = 32, edgeSize = 24, insets = { left = 6, right = 6, top = 6, bottom = 6 } })
-    copyBox:EnableMouse(true) copyBox:SetMovable(true) copyBox:RegisterForDrag("LeftButton")
-    copyBox:SetScript("OnDragStart", copyBox.StartMoving) copyBox:SetScript("OnDragStop", copyBox.StopMovingOrSizing)
-    tinsert(UISpecialFrames, "BivouacCopyFrame")
-    copyBox.title = ns.Text(copyBox, 1) copyBox.title:SetPoint("TOPLEFT", 16, -14) copyBox.title:SetTextColor(1, 0.82, 0)
-    local hint = ns.Text(copyBox, -2) hint:SetPoint("TOPRIGHT", -40, -16) hint:SetTextColor(0.6, 0.6, 0.6) hint:SetText("Ctrl+C to copy")
-    local close = CreateFrame("Button", nil, copyBox, "UIPanelCloseButton") close:SetPoint("TOPRIGHT", -4, -4)
+    copyBox.title = copyBox.TitleLabel
+    local hint = ns.Text(copyBox, -2) hint:SetPoint("TOPRIGHT", -12, -32) hint:SetTextColor(0.5, 0.5, 0.5) hint:SetText("Select text, then Ctrl+C")
     local sf = CreateFrame("ScrollFrame", nil, copyBox, "UIPanelScrollFrameTemplate")
-    sf:SetPoint("TOPLEFT", 16, -40) sf:SetPoint("BOTTOMRIGHT", -34, 16)
+    sf:SetPoint("TOPLEFT", 16, -48) sf:SetPoint("BOTTOMRIGHT", -34, 14)
     copyBox.edit = CreateFrame("EditBox", nil, sf)
     copyBox.edit:SetMultiLine(true) copyBox.edit:SetAutoFocus(false) copyBox.edit:SetWidth(400)
-    copyBox.edit:SetFontObject(ChatFontNormal) ns.Font(copyBox.edit)
+    copyBox.edit:SetFontObject(GameFontHighlight)
     copyBox.edit:SetScript("OnEscapePressed", function() copyBox:Hide() end)
     sf:SetScrollChild(copyBox.edit)
   end
   copyBox.title:SetText(title or "Copy")
   copyBox.edit:SetText(plainText(text))
   copyBox:Show()
-  copyBox.edit:SetFocus()
-  copyBox.edit:HighlightText()
+  copyBox.edit:ClearFocus()
+  copyBox.edit:HighlightText(0, 0)
 end
 local function pageText(frame, out)
   out = out or {}
@@ -119,7 +166,7 @@ function ns.Rows(parent, n, top, width, onClick)
     b:SetSize(width or 600, 18)
     b:SetPoint("TOPLEFT", 4, top - (i - 1) * 19)
     b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
-    b.sel = b:CreateTexture(nil, "BACKGROUND") b.sel:SetAllPoints() b.sel:SetColorTexture(0.35, 0.55, 0.25, 0.35) b.sel:Hide()
+    b.sel = b:CreateTexture(nil, "BACKGROUND") b.sel:SetAllPoints() b.sel:SetColorTexture(1, 0.82, 0, 0.15) b.sel:Hide()
     b.txt = ns.Text(b, -1)
     b.txt:SetPoint("LEFT", 4, 0) b.txt:SetJustifyH("LEFT") b.txt:SetWidth((width or 600) - 8) b.txt:SetWordWrap(false)
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -152,13 +199,13 @@ local function openPost(i)
   head.name:SetText(p.name)
   head.role:SetText(p.title)
   head.job:SetText(p.job)
-  for j, t in ipairs(tabs) do t.mark:SetShown(j == i) t.dim:SetShown(j ~= i) end
+  for j, t in ipairs(tabs) do t:SetChecked(j == i) end
   for _, pg in pairs(pages) do pg:Hide() end
   local pg = pages[p.id]
   if not pg then
     pg = CreateFrame("Frame", nil, body)
-    pg:SetPoint("TOPLEFT", 18, -184)
-    pg:SetPoint("BOTTOMRIGHT", -18, 16)
+    pg:SetPoint("TOPLEFT", 18, -TOP - 56)
+    pg:SetPoint("BOTTOMRIGHT", -18, 64)
     pages[p.id] = pg
     pg:EnableMouse(true)
     pg:SetScript("OnMouseUp", function(self, button) if button == "RightButton" then ns.CopyPage(self, p.title) end end)
@@ -179,7 +226,9 @@ end
 local function setMin(on)
   BivouacDB.min = on or nil
   body:SetShown(not on)
-  f:SetHeight(on and 52 or H)
+  f:SetHeight(on and 64 or H)
+  if f.Inset then f.Inset:SetShown(not on) end
+  for _, t in ipairs(tabs) do t:SetShown(not on) end
   f.minBtn:SetNormalTexture(on and "Interface\\Buttons\\UI-Panel-BiggerButton-Up" or "Interface\\Buttons\\UI-Panel-SmallerButton-Up")
   f.minBtn:SetPushedTexture(on and "Interface\\Buttons\\UI-Panel-BiggerButton-Down" or "Interface\\Buttons\\UI-Panel-SmallerButton-Down")
   if not on then ns.Refresh(ns.POSTS[BivouacDB.tab].id) end
@@ -187,42 +236,34 @@ local function setMin(on)
 end
 
 local function build()
-  f = CreateFrame("Frame", "BivouacFrame", UIParent, "BackdropTemplate")
-  f:SetSize(W, H)
+  f = ns.Window("BivouacFrame", W, H, true)
   f:SetPoint("TOP", UIParent, "TOP", 0, -120)
-  f:SetFrameStrata("DIALOG")
-  f:SetMovable(true) f:EnableMouse(true) f:RegisterForDrag("LeftButton")
-  f:SetScript("OnDragStart", f.StartMoving)
-  f:SetScript("OnDragStop", f.StopMovingOrSizing)
-  f:SetClampedToScreen(true)
-  f:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-    tile = true, tileSize = 32, edgeSize = 24, insets = { left = 6, right = 6, top = 6, bottom = 6 } })
-  tinsert(UISpecialFrames, "BivouacFrame")
-
-  local campIcon = f:CreateTexture(nil, "ARTWORK")
-  campIcon:SetSize(28, 28)
-  campIcon:SetPoint("TOPLEFT", 16, -12)
-  campIcon:SetTexture(ns.ICON .. ns.CAMP)
-  campIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-  local title = ns.Text(f, 3)
-  title:SetPoint("LEFT", campIcon, "RIGHT", 10, 0)
-  title:SetText("|cffd0a060Bivouac|r  |cff8fbf5aBushwhack Guild|r")
+  f:SetFrameStrata("MEDIUM")
+  ns.SetTitle(f, "Bivouac")
+  local portrait = f.portrait or f.Portrait or (f.PortraitContainer and f.PortraitContainer.portrait)
+  if portrait and portrait.SetTexture then
+    if SetPortraitToTexture then pcall(SetPortraitToTexture, portrait, ns.ICON .. "ability_hunter_camouflage")
+    else portrait:SetTexture(ns.ICON .. "ability_hunter_camouflage") end
+  end
+  local guild = ns.Text(f, 1)
+  guild:SetPoint("TOP", 0, -34)
+  guild:SetText("Bushwhack Guild")
   local alpha = ns.Text(f, 9)
-  alpha:SetPoint("BOTTOM", f, "TOP", 0, 2)
-  alpha:SetText("|cffff4030ALPHA|r  |cffffb030UNDER CONSTRUCTION|r")
-  local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-  close:SetPoint("TOPRIGHT", -4, -6)
+  alpha:SetPoint("BOTTOM", f, "TOP", 0, 4)
+  alpha:SetText("|cffff2020ALPHA|r  |cffffd100UNDER CONSTRUCTION|r")
+  local close = f.CloseButton
   f.minBtn = CreateFrame("Button", nil, f)
-  f.minBtn:SetSize(32, 32)
+  f.minBtn:SetSize(24, 24)
   f.minBtn:SetPoint("RIGHT", close, "LEFT", 4, 0)
+  f.minBtn:SetFrameLevel(close:GetFrameLevel())
   f.minBtn:SetHighlightTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Highlight", "ADD")
   f.minBtn:SetScript("OnClick", function() setMin(not BivouacDB.min) end)
-  local about = icon(f, 20, "inv_letter_15")
-  about:SetPoint("RIGHT", f.minBtn, "LEFT", -4, 0)
+  local about = icon(f, 18, "inv_letter_15")
+  about:SetPoint("TOPRIGHT", -12, -32)
   about:SetScript("OnClick", function() ns.Copy("About Bushwhack", ns.ABOUT) end)
   about:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_BOTTOM") GameTooltip:SetText("About") GameTooltip:Show() end)
   about:SetScript("OnLeave", GameTooltip_Hide)
-  f.update = icon(f, 20, "ability_evoker_rewind2")
+  f.update = icon(f, 18, "ability_evoker_rewind2")
   f.update:SetPoint("RIGHT", about, "LEFT", -6, 0)
   f.update:SetScript("OnClick", function() ns.ShowUpdate() end)
   f.update:SetScript("OnEnter", function(self)
@@ -239,55 +280,77 @@ local function build()
 
   body = CreateFrame("Frame", nil, f)
   body:SetAllPoints()
+  body:SetFrameLevel(f:GetFrameLevel() + 5)
 
-  local big = icon(body, 44, "ability_evoker_rewind2")
-  big:SetPoint("BOTTOMRIGHT", -40, 22)
+  local big = made("Button", nil, body, "SharedButtonLargeTemplate") or made("Button", nil, body, "UIPanelButtonTemplate")
+  big:SetSize(300, 42)
+  big:SetPoint("BOTTOMRIGHT", -18, 16)
   big:SetScript("OnClick", function() ns.ShowUpdate() end)
   big:SetScript("OnEnter", f.update:GetScript("OnEnter"))
   big:SetScript("OnLeave", GameTooltip_Hide)
+  big:SetText("CHECK FOR UPDATES")
+  big:SetNormalFontObject(GameFontNormalLarge)
+  big:SetHighlightFontObject(GameFontHighlightLarge)
+  local hourglass = big:CreateTexture(nil, "OVERLAY")
+  hourglass:SetSize(30, 30)
+  hourglass:SetPoint("LEFT", 10, 0)
+  hourglass:SetTexture(ns.ICON .. "ability_evoker_rewind2")
+  hourglass:SetTexCoord(0.07, 0.93, 0.07, 0.93)
   big.glow = big:CreateTexture(nil, "OVERLAY")
-  big.glow:SetTexture("Interface\\Buttons\\CheckButtonHilight")
+  big.glow:SetTexture("Interface\\Buttons\\UI-Panel-Button-Glow")
+  big.glow:SetTexCoord(0, 0.625, 0, 0.6875)
   big.glow:SetBlendMode("ADD")
-  big.glow:SetAllPoints()
-  big.glow:SetShown(ns.newer ~= nil)
+  big.glow:SetPoint("TOPLEFT", -12, 9)
+  big.glow:SetPoint("BOTTOMRIGHT", 12, -9)
+  local pulse = big.glow:CreateAnimationGroup()
+  local fade = pulse:CreateAnimation("Alpha")
+  fade:SetFromAlpha(0.15) fade:SetToAlpha(1) fade:SetDuration(0.8)
+  pulse:SetLooping("BOUNCE")
+  pulse:Play()
   f.bigUpdate = big
-  local bigLabel = ns.Text(body, 2)
-  bigLabel:SetPoint("TOP", big, "BOTTOM", 0, -3)
-  bigLabel:SetText("|cffffd100Check for updates|r")
-  local note = ns.Text(body, -2)
-  note:SetPoint("RIGHT", big, "LEFT", -12, 0)
-  note:SetWidth(170) note:SetJustifyH("RIGHT") note:SetTextColor(1, 0.69, 0.19)
+  if ns.newer then big:SetText("UPDATE NOW") end
+  local note = ns.Text(body, 1)
+  note:SetPoint("LEFT", body, "BOTTOMLEFT", 20, 37)
+  note:SetWidth(280) note:SetJustifyH("LEFT")
   note:SetText("Bivouac is under construction and improves constantly. Check for updates often.")
 
+  -- side tabs down the right edge, like the character and profession windows
   tabs = {}
-  local slotW = (W - 32) / #ns.POSTS
   for i, p in ipairs(ns.POSTS) do
-    local t = CreateFrame("Frame", nil, body)
-    t:SetSize(slotW, 58)
-    t:SetPoint("TOPLEFT", 16 + (i - 1) * slotW, -64)
-    t.mark = t:CreateTexture(nil, "BACKGROUND")
-    t.mark:SetPoint("TOPLEFT", 4, 2) t.mark:SetPoint("BOTTOMRIGHT", -4, -2)
-    t.mark:SetColorTexture(0.35, 0.55, 0.25, 0.45)
-    local b = icon(t, 34, p.face)
-    b:SetPoint("TOP", 0, -2)
-    local lbl = ns.Text(t, -3)
-    lbl:SetPoint("TOP", b, "BOTTOM", 0, -2)
-    lbl:SetText(p.title)
-    b:SetScript("OnClick", function() openPost(i) end)
-    b:SetScript("OnEnter", function(self)
-      GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    local t = CreateFrame("CheckButton", nil, f)
+    t:SetSize(55, 55)
+    t:SetPoint("TOPLEFT", f, "TOPRIGHT", 0, -30 - (i - 1) * 57)
+    local function art(layer, atlas)
+      local x = t:CreateTexture(nil, layer)
+      x:SetAtlas(atlas)
+      x:SetSize(55, 60)
+      x:SetPoint("TOPLEFT", 0, 2.5)
+      return x
+    end
+    art("BACKGROUND", "common-sidetab")
+    t.Icon = t:CreateTexture(nil, "ARTWORK")
+    t.Icon:SetSize(50, 50)
+    t.Icon:SetPoint("TOPLEFT", -1.5, -2.5)
+    t.Icon:SetTexture(ns.ICON .. p.face)
+    local mask = t:CreateMaskTexture()
+    mask:SetAtlas("common-sidetab-mask")
+    mask:SetSize(55, 60)
+    mask:SetPoint("TOPLEFT", 0, 2.5)
+    t.Icon:AddMaskTexture(mask)
+    t:SetCheckedTexture(art("OVERLAY", "common-sidetab-selected"))
+    t:SetHighlightTexture(art("HIGHLIGHT", "common-sidetab-hover"))
+    t:SetScript("OnClick", function() openPost(i) end)
+    t:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
       GameTooltip:SetText(p.title)
       GameTooltip:Show()
     end)
-    b:SetScript("OnLeave", GameTooltip_Hide)
-    t.dim = t:CreateTexture(nil, "OVERLAY")
-    t.dim:SetPoint("TOPLEFT", 4, 2) t.dim:SetPoint("BOTTOMRIGHT", -4, -2)
-    t.dim:SetColorTexture(0, 0, 0, 0.35)
+    t:SetScript("OnLeave", GameTooltip_Hide)
     tabs[i] = t
   end
 
   head = CreateFrame("Frame", nil, body)
-  head:SetPoint("TOPLEFT", 22, -128)
+  head:SetPoint("TOPLEFT", 22, -TOP)
   head:SetSize(W - 44, 50)
   head:EnableMouse(true)
   head:SetScript("OnMouseUp", function(self, button) if button == "RightButton" then ns.CopyPage(self, "Post") end end)
@@ -295,12 +358,11 @@ local function build()
   head.face:SetSize(46, 46)
   head.face:SetPoint("LEFT")
   head.face:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-  head.name = ns.Text(head, 1)
+  head.name = ns.Text(head, 3)
   head.name:SetPoint("TOPLEFT", head.face, "TOPRIGHT", 12, -2)
-  head.name:SetTextColor(1, 0.82, 0)
-  head.role = ns.Text(head, -1)
+  head.role = ns.Text(head, -2)
   head.role:SetPoint("LEFT", head.name, "RIGHT", 10, 0)
-  head.role:SetTextColor(0.56, 0.75, 0.35)
+  head.role:SetTextColor(0.5, 0.5, 0.5)
   head.job = ns.Text(head, -1)
   head.job:SetPoint("TOPLEFT", head.name, "BOTTOMLEFT", 0, -6)
   head.job:SetWidth(W - 120) head.job:SetJustifyH("LEFT")
@@ -311,6 +373,7 @@ local gate
 local function gateRefresh()
   if not f then return end
   local member = ns.Member and ns.Member()
+  for _, t in ipairs(tabs or {}) do t:SetShown(member and not BivouacDB.min) end
   if member then
     if gate then gate:Hide() end
     if not BivouacDB.min then body:Show() end
@@ -320,17 +383,18 @@ local function gateRefresh()
   if not gate then
     gate = CreateFrame("Frame", nil, f)
     gate:SetPoint("TOPLEFT", 18, -70) gate:SetPoint("BOTTOMRIGHT", -18, 16)
+    gate:SetFrameLevel(f:GetFrameLevel() + 5)
     local rule = ns.Text(gate, 6) rule:SetPoint("TOP", 0, 0) rule:SetText("|cffff5040ROGUES AND NIGHT ELVES ONLY|r")
     local about = ns.Text(gate, 0)
-    about:SetPoint("TOP", rule, "BOTTOM", 0, -18) about:SetWidth(W - 80) about:SetTextColor(0.85, 0.82, 0.7)
+    about:SetPoint("TOP", rule, "BOTTOM", 0, -18) about:SetWidth(W - 80) about:SetTextColor(1, 1, 1)
     about:SetText(ns.ABOUT)
     gate.btn = icon(gate, 64, "ability_druid_prowl")
     gate.btn:SetPoint("TOP", about, "BOTTOM", 0, -30)
     gate.btn:SetScript("OnClick", function() if ns.AskToJoin then ns.AskToJoin() end end)
     gate.btn:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT") GameTooltip:SetText("Join the Gambit") GameTooltip:Show() end)
     gate.btn:SetScript("OnLeave", GameTooltip_Hide)
-    local label = ns.Text(gate, 4) label:SetPoint("TOP", gate.btn, "BOTTOM", 0, -8) label:SetText("|cffd0a060Join the Gambit|r")
-    gate.why = ns.Text(gate, -1) gate.why:SetPoint("TOP", label, "BOTTOM", 0, -10) gate.why:SetTextColor(0.7, 0.7, 0.7)
+    local label = ns.Text(gate, 4) label:SetPoint("TOP", gate.btn, "BOTTOM", 0, -8) label:SetText("|cffffd100Join the Gambit|r")
+    gate.why = ns.Text(gate, -1) gate.why:SetPoint("TOP", label, "BOTTOM", 0, -10) gate.why:SetTextColor(0.5, 0.5, 0.5)
   end
   local fit = ns.SelfFits and ns.SelfFits()
   local at = ns.AskedAt and ns.AskedAt() or 0
@@ -367,7 +431,7 @@ local function buildMinimap()
   disc:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
   disc:SetSize(20, 20) disc:SetPoint("TOPLEFT", 6, -6)
   local ic = mm:CreateTexture(nil, "ARTWORK")
-  ic:SetTexture(ns.ICON .. "ability_druid_prowl")
+  ic:SetTexture(ns.ICON .. "ability_hunter_camouflage")
   ic:SetSize(18, 18) ic:SetPoint("TOPLEFT", 7, -7)
   pcall(ic.SetMask, ic, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
   local ring = mm:CreateTexture(nil, "OVERLAY")
@@ -420,7 +484,7 @@ end)
 ns.On("PLAYER_LOGIN", function() buildMinimap() end)
 ns.On("PLAYER_GUILD_UPDATE", function() if ns.GateRefresh then ns.GateRefresh() end end)
 
-ns.VERSION = "0.2.1"
+ns.VERSION = "0.3.2"
 ns.LINK = "https://raw.githubusercontent.com/SwordJourner/Bivouac/main/Bivouac.zip"
 local VPREFIX = "BIVOUACV"
 local function newer(a, b)
@@ -476,7 +540,7 @@ ns.On("CHAT_MSG_ADDON", function(prefix, msg, channel)
     ns.newer = msg
     ns.Say("update available: " .. msg .. " (you have " .. ns.VERSION .. "). Click Update in the Bivouac window, or type /bivouac update.")
     if f and f.update then f.update.glow:Show() end
-    if f and f.bigUpdate then f.bigUpdate.glow:Show() end
+    if f and f.bigUpdate then f.bigUpdate:SetText("UPDATE NOW") end
   elseif newer(ns.VERSION, msg) and time() - lastAnswer > 300 then
     lastAnswer = time()
     sayVersion()

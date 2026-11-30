@@ -11,6 +11,10 @@ Guild addon for Bushwhack on WoW Forever (Classic Era client).
 3. /reload or restart the game
 4. Minimap icon or /bivouac
 
+## Updating
+
+Double click `Update.bat` inside the Bivouac folder, then /reload. It can also turn on auto update at Windows startup.
+
 ## Tabs
 
 - Scout: guildies and Horde sightings on the map

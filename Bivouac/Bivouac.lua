@@ -401,7 +401,7 @@ end)
 ns.On("PLAYER_LOGIN", function() buildMinimap() end)
 ns.On("PLAYER_GUILD_UPDATE", function() if ns.GateRefresh then ns.GateRefresh() end end)
 
-ns.VERSION = "0.1.8"
+ns.VERSION = "0.1.9"
 ns.LINK = "https://raw.githubusercontent.com/SwordJourner/Bivouac/main/Bivouac.zip"
 local VPREFIX = "BIVOUACV"
 local function newer(a, b)
@@ -415,9 +415,10 @@ local function newer(a, b)
 end
 function ns.ShowUpdate()
   ns.Copy("Update Bivouac", (ns.newer and ("Version " .. ns.newer .. " is out. You have " .. ns.VERSION .. ".") or ("You have version " .. ns.VERSION .. ". No newer one seen yet."))
-    .. "\n\n1. Copy this link into your browser:\n" .. ns.LINK
-    .. "\n2. Unzip it into World of Warcraft\\_forever_\\Interface\\AddOns and let it replace the old Bivouac folder."
-    .. "\n3. Type /reload in game.")
+    .. "\n\nOne click: double click Update.bat in World of Warcraft\\_forever_\\Interface\\AddOns\\Bivouac, then /reload."
+    .. "\nIt also offers to update Bivouac by itself every time Windows starts, so you never do this again."
+    .. "\n\nBy hand: download " .. ns.LINK
+    .. "\nunzip it into the AddOns folder over the old Bivouac, then /reload.")
 end
 local lastAnswer = 0
 local function sayVersion() if IsInGuild() then pcall(C_ChatInfo.SendAddonMessage, VPREFIX, ns.VERSION, "GUILD") end end

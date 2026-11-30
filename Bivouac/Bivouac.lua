@@ -240,6 +240,25 @@ local function build()
   body = CreateFrame("Frame", nil, f)
   body:SetAllPoints()
 
+  local big = icon(body, 44, "ability_evoker_rewind2")
+  big:SetPoint("BOTTOMRIGHT", -40, 22)
+  big:SetScript("OnClick", function() ns.ShowUpdate() end)
+  big:SetScript("OnEnter", f.update:GetScript("OnEnter"))
+  big:SetScript("OnLeave", GameTooltip_Hide)
+  big.glow = big:CreateTexture(nil, "OVERLAY")
+  big.glow:SetTexture("Interface\\Buttons\\CheckButtonHilight")
+  big.glow:SetBlendMode("ADD")
+  big.glow:SetAllPoints()
+  big.glow:SetShown(ns.newer ~= nil)
+  f.bigUpdate = big
+  local bigLabel = ns.Text(body, 2)
+  bigLabel:SetPoint("TOP", big, "BOTTOM", 0, -3)
+  bigLabel:SetText("|cffffd100Check for updates|r")
+  local note = ns.Text(body, -2)
+  note:SetPoint("RIGHT", big, "LEFT", -12, 0)
+  note:SetWidth(170) note:SetJustifyH("RIGHT") note:SetTextColor(1, 0.69, 0.19)
+  note:SetText("Bivouac is under construction and improves constantly. Check for updates often.")
+
   tabs = {}
   local slotW = (W - 32) / #ns.POSTS
   for i, p in ipairs(ns.POSTS) do
@@ -401,7 +420,7 @@ end)
 ns.On("PLAYER_LOGIN", function() buildMinimap() end)
 ns.On("PLAYER_GUILD_UPDATE", function() if ns.GateRefresh then ns.GateRefresh() end end)
 
-ns.VERSION = "0.2.0"
+ns.VERSION = "0.2.1"
 ns.LINK = "https://raw.githubusercontent.com/SwordJourner/Bivouac/main/Bivouac.zip"
 local VPREFIX = "BIVOUACV"
 local function newer(a, b)
@@ -457,6 +476,7 @@ ns.On("CHAT_MSG_ADDON", function(prefix, msg, channel)
     ns.newer = msg
     ns.Say("update available: " .. msg .. " (you have " .. ns.VERSION .. "). Click Update in the Bivouac window, or type /bivouac update.")
     if f and f.update then f.update.glow:Show() end
+    if f and f.bigUpdate then f.bigUpdate.glow:Show() end
   elseif newer(ns.VERSION, msg) and time() - lastAnswer > 300 then
     lastAnswer = time()
     sayVersion()
